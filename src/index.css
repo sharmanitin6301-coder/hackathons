@@ -1,0 +1,60 @@
+/* CSS styles configured directly for the offline fallback */
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Ultra-Premium Minimalist Core Tokens (Vercel/Apple matte dark palette) */
+:root {
+  --bg:            #000000; /* Absolute deep pitch black */
+  --surface:       #0A0A0A; /* Matte graphite background */
+  --surface-hi:    #111111; /* Clean grey elements on focus */
+  --card:          #0A0A0A; /* Unified container alignments */
+  --card-border:   #1A1A1A; /* Razor-thin, low-noise border */
+  --hairline:      #121212; /* Sleek structural separators */
+
+  /* Razor-Sharp High Contrast Scale */
+  --text-1:        #F5F5F7; /* Apple Off-White */
+  --text-2:        #8E8E93; /* Muted Slate Gray */
+  --text-3:        #515154; /* Deep Slate labels */
+
+  /* Saturated, Pure Semantic Accent Scale (Low opacity fills + sharp lines) */
+  --danger:        #FF3B30; /* iOS Alert Red */
+  --danger-dim:    #1A0707;
+  --warning:       #FF9500; /* iOS Warning Orange */
+  --warning-dim:   #1A0F00;
+  --caution:       #FFCC00; /* iOS Caution Yellow */
+  --caution-dim:   #1A1400;
+  --active:        #34C759; /* iOS Success Green */
+  --active-dim:    #051A0B;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, 'Inter', BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg);
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono-technical {
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+}
+
+.font-display {
+  font-family: 'Space Grotesk', -apple-system, sans-serif;
+}
+
+/* Custom Minimal Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--card-border);
+  border-radius: 99px;
+}
