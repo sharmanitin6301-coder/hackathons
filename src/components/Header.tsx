@@ -17,17 +17,17 @@ export function Header() {
             Delhi Emergency Route AI
           </h1>
           <p className="text-[#8E8E93] text-xs font-medium">
-            Dynamic emergency response path optimizer for local dispatcher units.
+            AI-powered emergency routing and real-time incident coordination for Delhi.
           </p>
         </div>
 
-        {/* Quiet Active System Pill */}
+        {/* Dynamic active status label */}
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#051A0B] border border-[#34C759]/20 text-[#34C759] text-[10px] font-bold tracking-[0.05em] font-mono-technical">
           <span className="relative flex h-1.5 w-1.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#34C759] opacity-75"></span>
             <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#34C759]"></span>
           </span>
-          SYSTEM LINK: ACTIVE
+          ● SYSTEM OPERATIONAL
         </div>
 
       </div>

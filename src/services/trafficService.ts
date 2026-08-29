@@ -12,11 +12,13 @@ export interface TrafficIncident {
   id: string;
   locationName: string;
   coordinate: [number, number];
-  type: 'closure' | 'accident' | 'construction' | 'protest' | 'event';
+  type: 'closure' | 'accident' | 'construction' | 'protest' | 'event' | 'waterlogging' | 'fire' | 'police' | 'breakdown';
   severity: 'low' | 'moderate' | 'high' | 'critical';
   description: string;
-  status: 'active' | 'cleared';
+  status: 'active' | 'clearing' | 'resolved';
   timestamp: string;
+  estimatedImpact: 'low' | 'moderate' | 'high';
+  activeUntil: string;
 }
 
 export interface TrafficDataResponse {
@@ -83,15 +85,18 @@ const DELHI_MOCK_ROADS: { roadName: string; coordinates: [number, number][] }[] 
   }
 ];
 
-const DELHI_MOCK_INCIDENTS: Omit<TrafficIncident, 'timestamp'>[] = [
+// Rich, geographically balanced Delhi incident dataset mapped to actual coordinate segments
+const DELHI_SIMULATED_INCIDENTS_BASE: Omit<TrafficIncident, 'timestamp' | 'activeUntil'>[] = [
+  // Central Delhi Area
   {
     id: "inc-1",
-    locationName: "Vikas Marg near ITO",
+    locationName: "Vikas Marg near ITO Bridge",
     coordinate: [28.6285, 77.2550],
     type: "closure",
     severity: "critical",
-    description: "Road closure due to emergency water pipe burst and subsequent repairs on ITO bridge.",
-    status: "active"
+    description: "Full road closure due to emergency water pipe burst and structural integrity repairs.",
+    status: "active",
+    estimatedImpact: "high"
   },
   {
     id: "inc-2",
@@ -99,26 +104,105 @@ const DELHI_MOCK_INCIDENTS: Omit<TrafficIncident, 'timestamp'>[] = [
     coordinate: [28.6145, 77.2315],
     type: "protest",
     severity: "high",
-    description: "Political demonstration and protest assembly near C-Hexagon; speed limited to 10 km/h.",
-    status: "active"
+    description: "Socio-political protest demonstration around C-Hexagon. Traffic restricted to one lane.",
+    status: "active",
+    estimatedImpact: "high"
   },
   {
     id: "inc-3",
+    locationName: "Connaught Place Outer Circle",
+    coordinate: [28.6304, 77.2177],
+    type: "police",
+    severity: "moderate",
+    description: "Security barricades and police inspection checkpoint. Expect minor speed delays.",
+    status: "active",
+    estimatedImpact: "moderate"
+  },
+  
+  // South Delhi Area
+  {
+    id: "inc-4",
     locationName: "Ring Road (South Ext II)",
     coordinate: [28.5685, 77.2150],
     type: "accident",
-    severity: "moderate",
-    description: "Multi-vehicle collision on main carriageway. Left lane blocked, causing moderate backlog.",
-    status: "active"
+    severity: "high",
+    description: "Multi-vehicle collision on main carriage flyover. Emergency response teams clearing debris.",
+    status: "active",
+    estimatedImpact: "high"
   },
   {
-    id: "inc-4",
+    id: "inc-5",
     locationName: "Ashram Flyover Underpass",
     coordinate: [28.5712, 77.2625],
     type: "construction",
     severity: "moderate",
-    description: "Underpass maintenance work. Narrowed lanes, speed restricted.",
-    status: "active"
+    description: "Sewerage drainage construction and road repaving. Speed restricted to 20 km/h.",
+    status: "active",
+    estimatedImpact: "moderate"
+  },
+  {
+    id: "inc-6",
+    locationName: "Greater Kailash I M-Block",
+    coordinate: [28.5482, 77.2345],
+    type: "waterlogging",
+    severity: "moderate",
+    description: "Heavy localized waterlogging inside underpass corridor following monsoon sewer backup.",
+    status: "active",
+    estimatedImpact: "moderate"
+  },
+
+  // West Delhi Area
+  {
+    id: "inc-7",
+    locationName: "Janakpuri District Centre Rd",
+    coordinate: [28.6288, 77.0784],
+    type: "breakdown",
+    severity: "low",
+    description: "Broken-down heavy cargo vehicle blocking left lane. Tow trucks en route.",
+    status: "active",
+    estimatedImpact: "low"
+  },
+  {
+    id: "inc-8",
+    locationName: "Rajouri Garden Metro Station",
+    coordinate: [28.6418, 77.1218],
+    type: "event",
+    severity: "moderate",
+    description: "Heavy pedestrian and shopping crowd congestion near main intersection.",
+    status: "active",
+    estimatedImpact: "moderate"
+  },
+
+  // North Delhi / East Delhi Area
+  {
+    id: "inc-9",
+    locationName: "GT Karnal Road (Alipur)",
+    coordinate: [28.7981, 77.1354],
+    type: "accident",
+    severity: "high",
+    description: "Overturned truck carrying commercial freight. Cargo cleanup and recovery operations active.",
+    status: "active",
+    estimatedImpact: "high"
+  },
+  {
+    id: "inc-10",
+    locationName: "Anand Vihar ISBT Corridor",
+    coordinate: [28.6468, 77.3160],
+    type: "construction",
+    severity: "high",
+    description: "Metro phase-IV flyover pier casting work. Narrow lanes and severe speed backlogs.",
+    status: "active",
+    estimatedImpact: "high"
+  },
+  {
+    id: "inc-11",
+    locationName: "Sadar Bazar Market Crossing",
+    coordinate: [28.6622, 77.2104],
+    type: "fire",
+    severity: "critical",
+    description: "Active commercial shop fire hazard. Fire tenders deployed, perimeter cordoned.",
+    status: "active",
+    estimatedImpact: "high"
   }
 ];
 
@@ -144,20 +228,58 @@ function mapHEREIncidentSeverity(criticality: string | number): TrafficIncident[
 }
 
 /**
+ * Deterministically simulates the lifecycle of incidents based on temporal hash values.
+ * Allows state transitions (active -> clearing -> resolved) during simulated sessions
+ * without flickering during React re-renders.
+ */
+export function generateDeterministicIncidents(seedTimestamp: number): TrafficIncident[] {
+  // Use a stable, repeatable time bucket (30-second cycles) to calculate states
+  const timeBucket = Math.floor(seedTimestamp / 30000);
+
+  return DELHI_SIMULATED_INCIDENTS_BASE.map((inc, index) => {
+    // Generate a deterministic pseudo-random variable using a string hash
+    const hash = (timeBucket + index * 17) % 7;
+    
+    let status: TrafficIncident['status'] = 'active';
+    let description = inc.description;
+    
+    // Simulate lifecycle evolution: incident 1 and 4 clear periodically
+    if (index % 3 === 0) {
+      if (hash === 4) {
+        status = 'clearing';
+        description = `${inc.description} (Debris clearance underway - lanes opening shortly).`;
+      } else if (hash === 5 || hash === 6) {
+        status = 'resolved';
+        description = `RESOLVED: Incident cleared. Traffic returning to baseline levels.`;
+      }
+    }
+
+    // Set stable deterministic dynamic timestamps
+    const activeUntilDate = new Date(seedTimestamp + 3600000 * 2).toISOString(); // 2 hours active
+
+    return {
+      ...inc,
+      status,
+      description,
+      timestamp: new Date(seedTimestamp - 1800000).toISOString(), // reported 30 mins ago
+      activeUntil: activeUntilDate
+    };
+  });
+}
+
+/**
  * Service to fetch real-time Delhi traffic and road-condition data.
  * Fully integrates HERE Traffic API v7 REST query schemas for Delhi Bounding Box.
- * Automatically fails back to the high-fidelity simulator if the API key is absent or unreachable.
+ * Automatically fails back to our high-fidelity, deterministic simulated incidents.
  */
 export async function fetchTrafficData(): Promise<TrafficDataResponse> {
   const apiKey = import.meta.env.VITE_HERE_API_KEY;
+  const currentTimestamp = Date.now();
 
   if (apiKey) {
     try {
-      // Delhi boundary rectangle coordinates (lat-min, lng-min, lat-max, lng-max)
-      // Delhi Bounding Box: [min_lat: 28.40, min_lng: 76.80, max_lat: 28.88, max_lng: 77.50]
       const bboxStr = '28.40,76.80;28.88,77.50';
 
-      // 1. Fetch Real-time HERE Incident Data v7
       const incidentsPromise = fetch(
         `https://traffic.ls.hereapi.com/traffic/6.0/incidents.json?bbox=${bboxStr}&apiKey=${apiKey}`
       ).then(async (res) => {
@@ -165,8 +287,6 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
         return res.json();
       });
 
-      // 2. Fetch Real-time HERE Flow Data v7
-      // Requesting deep flow statistics on core highway corridors (including geometry overlays)
       const flowPromise = fetch(
         `https://traffic.ls.hereapi.com/traffic/6.0/flow.json?bbox=${bboxStr}&responseattributes=sh,fc&apiKey=${apiKey}`
       ).then(async (res) => {
@@ -174,10 +294,8 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
         return res.json();
       });
 
-      // Fetch simultaneously in parallel to ensure optimal latency under high-pressure environments
       const [incidentsRaw, flowRaw] = await Promise.all([incidentsPromise, flowPromise]);
 
-      // Map and Normalize Incident Feeds
       const normalizedIncidents: TrafficIncident[] = [];
       if (incidentsRaw && incidentsRaw.TRAFFIC_ITEMS && incidentsRaw.TRAFFIC_ITEMS.TRAFFIC_ITEM) {
         const items = Array.isArray(incidentsRaw.TRAFFIC_ITEMS.TRAFFIC_ITEM)
@@ -206,7 +324,9 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
               severity: mapHEREIncidentSeverity(item.CRITICALITY?.DESCRIPTION || item.CRITICALITY?.ID || 'moderate'),
               description: desc,
               status: 'active',
-              timestamp: item.START_TIME || new Date().toISOString()
+              timestamp: item.START_TIME || new Date().toISOString(),
+              estimatedImpact: 'moderate',
+              activeUntil: new Date(currentTimestamp + 3600000).toISOString()
             });
           }
         });
@@ -214,7 +334,6 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
 
       // Map and Normalize Flow Segment Geometries
       const normalizedConditions: TrafficCondition[] = [];
-      
       if (flowRaw && flowRaw.RWS && flowRaw.RWS[0] && flowRaw.RWS[0].RW) {
         const roadways = flowRaw.RWS[0].RW;
         roadways.forEach((rw: any, rwIdx: number) => {
@@ -223,11 +342,10 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
             flowItems.forEach((fi: any, fiIdx: number) => {
               const shapes = fi.SHP;
               const subSegment = fi.TMC;
-              const cf = fi.CF?.[0]; // Current Flow statistics
+              const cf = fi.CF?.[0];
 
               if (shapes && cf) {
                 const roadCoordinates: [number, number][] = [];
-                // Parse HERE geometry shapes
                 shapes.forEach((shp: any) => {
                   if (shp.value) {
                     const coords = shp.value.trim().split(' ');
@@ -264,8 +382,6 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
         });
       }
 
-      // Fallback to our detailed mock coordinates for visual continuity on standard highways
-      // if HERE returns sparse geometries for secondary road lines
       const mergedConditions = normalizedConditions.length > 0
         ? normalizedConditions
         : DELHI_MOCK_ROADS.map((road, idx) => ({
@@ -280,71 +396,40 @@ export async function fetchTrafficData(): Promise<TrafficDataResponse> {
 
       return {
         conditions: mergedConditions,
-        incidents: normalizedIncidents.length > 0 ? normalizedIncidents : DELHI_MOCK_INCIDENTS.map(inc => ({
-          ...inc,
-          timestamp: new Date().toISOString()
-        })),
+        incidents: normalizedIncidents.length > 0 ? normalizedIncidents : generateDeterministicIncidents(currentTimestamp),
         isSimulated: false
       };
 
     } catch (apiError) {
       console.warn("HERE Traffic API v7 request failed, fallback initiated:", apiError);
       return {
-        ...generateMockTrafficData(),
+        conditions: DELHI_MOCK_ROADS.map((road, idx) => ({
+          id: `sim-flow-${idx}`,
+          roadName: road.roadName,
+          coordinates: road.coordinates,
+          congestionLevel: (idx % 3 === 0 ? 'heavy' : idx % 2 === 0 ? 'moderate' : 'low') as any,
+          speedKmh: idx % 3 === 0 ? 12 : 38,
+          freeFlowSpeedKmh: 60,
+          timestamp: new Date().toISOString()
+        })),
+        incidents: generateDeterministicIncidents(currentTimestamp),
         isSimulated: true
       };
     }
   }
 
-  // Fallback if VITE_HERE_API_KEY environment variable is missing
+  // Fallback if no VITE_HERE_API_KEY environment variable is defined
   return {
-    ...generateMockTrafficData(),
-    isSimulated: true
-  };
-}
-
-/**
- * Local simulation engine representing actual dynamic traffic behavior.
- * Introduces micro-fluctuations on speed and congestion levels to simulate actual urban flow.
- */
-function generateMockTrafficData(): {
-  conditions: TrafficCondition[];
-  incidents: TrafficIncident[];
-} {
-  const levels: TrafficCondition['congestionLevel'][] = ['low', 'moderate', 'heavy', 'severe'];
-  
-  const conditions: TrafficCondition[] = DELHI_MOCK_ROADS.map((road, index) => {
-    let congestionLevel: TrafficCondition['congestionLevel'] = 'low';
-    
-    if (road.roadName.includes("Vikas Marg")) {
-      congestionLevel = 'severe';
-    } else if (road.roadName.includes("India Gate")) {
-      congestionLevel = 'heavy';
-    } else if (road.roadName.includes("Ring Road (AIIMS")) {
-      congestionLevel = 'moderate';
-    } else {
-      congestionLevel = levels[Math.floor(Math.random() * 3)];
-    }
-
-    const speeds = { low: 50, moderate: 32, heavy: 12, severe: 4 };
-    const baseSpeed = speeds[congestionLevel];
-    const speedKmh = Math.max(2, baseSpeed + Math.floor(Math.random() * 5) - 2);
-
-    return {
-      id: `cond-${index + 1}`,
+    conditions: DELHI_MOCK_ROADS.map((road, idx) => ({
+      id: `sim-flow-${idx}`,
       roadName: road.roadName,
       coordinates: road.coordinates,
-      congestionLevel,
-      speedKmh,
+      congestionLevel: (idx % 3 === 0 ? 'heavy' : idx % 2 === 0 ? 'moderate' : 'low') as any,
+      speedKmh: idx % 3 === 0 ? 12 : 38,
       freeFlowSpeedKmh: 60,
       timestamp: new Date().toISOString()
-    };
-  });
-
-  const incidents: TrafficIncident[] = DELHI_MOCK_INCIDENTS.map(inc => ({
-    ...inc,
-    timestamp: new Date().toISOString()
-  }));
-
-  return { conditions, incidents };
+    })),
+    incidents: generateDeterministicIncidents(currentTimestamp),
+    isSimulated: true
+  };
 }

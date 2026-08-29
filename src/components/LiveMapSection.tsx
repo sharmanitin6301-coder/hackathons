@@ -130,7 +130,7 @@ export function LiveMapSection() {
           <div className="text-[#34C759] bg-[#051A0B] p-1.5 rounded border border-[#34C759]/10 flex items-center justify-center">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
           </div>
-          <h2 className="font-display font-semibold text-[#F5F5F7] text-base leading-none">Live Map</h2>
+          <h2 className="font-display font-semibold text-[#F5F5F7] text-base leading-none">Live Emergency Map</h2>
         </div>
 
         {selectionMode !== 'none' ? (
@@ -143,7 +143,7 @@ export function LiveMapSection() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#34C759] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#34C759]"></span>
             </span>
-            GPS ACTIVE
+            ● GPS ACTIVE • SIMULATED TRAFFIC
           </div>
         )}
       </div>

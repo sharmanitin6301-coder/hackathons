@@ -23,6 +23,10 @@ export function EmergencyRouteSection() {
   const [startInput, setStartInput] = useState<string>(startName);
   const [destInput, setDestInput] = useState<string>(destName);
 
+  // Local state for browser geolocation telemetry
+  const [geoStatus, setGeoStatus] = useState<'idle' | 'detecting' | 'success' | 'error'>('idle');
+  const [geoError, setGeoError] = useState<string | null>(null);
+
   // Sync inputs with context updates (e.g. from map clicks)
   React.useEffect(() => {
     setStartInput(startName);
@@ -31,6 +35,55 @@ export function EmergencyRouteSection() {
   React.useEffect(() => {
     setDestInput(destName);
   }, [destName]);
+
+  /**
+   * Browser Geolocation API Handler. 
+   * Triggers a singular request for high-accuracy coordinates.
+   */
+  const handleGetCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoStatus('error');
+      setGeoError("Your web browser does not support geolocation queries.");
+      setError("Browser Geolocation unavailable.");
+      return;
+    }
+
+    setGeoStatus('detecting');
+    setGeoError(null);
+    setError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(5));
+        const lng = Number(position.coords.longitude.toFixed(5));
+
+        setStartCoords([lat, lng]);
+        setStartName(`My Location [${lat}, ${lng}]`);
+        setGeoStatus('success');
+      },
+      (geoErr) => {
+        console.warn("User GPS permission failed or timed out:", geoErr);
+        setGeoStatus('error');
+        
+        let message = "Failed to detect your GPS position.";
+        if (geoErr.code === geoErr.PERMISSION_DENIED) {
+          message = "GPS Permission Denied. Please enable browser location permissions.";
+        } else if (geoErr.code === geoErr.POSITION_UNAVAILABLE) {
+          message = "Location Unavailable. Low GPS signal or poor reception.";
+        } else if (geoErr.code === geoErr.TIMEOUT) {
+          message = "Location Request Timed Out. Please retry.";
+        }
+        
+        setGeoError(message);
+        setError(message);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000, // 10 second timeout threshold
+        maximumAge: 0
+      }
+    );
+  };
 
   /**
    * Scans OSRM route polyline coordinates against any active traffic blockages
@@ -160,6 +213,25 @@ export function EmergencyRouteSection() {
     }
   ];
 
+  const getGeoButtonLabel = () => {
+    switch (geoStatus) {
+      case 'detecting': return '📡 Detecting location...';
+      case 'success': return '✓ Current location detected';
+      case 'error': return '⚠️ Detection failed';
+      default: return '📍 Use My Current Location';
+    }
+  };
+
+  const getGeoButtonClass = () => {
+    const base = "text-[10px] font-bold px-3 py-1.5 rounded-lg border font-mono-technical transition-all duration-200 active:scale-95 shadow-sm ";
+    switch (geoStatus) {
+      case 'detecting': return base + "bg-[#1A0F00] border-[#FF9500]/25 text-[#FF9500] animate-pulse";
+      case 'success': return base + "bg-[#051A0B] border-[#34C759]/25 text-[#34C759]";
+      case 'error': return base + "bg-[#1A0707] border-[#FF3B30]/25 text-[#FF3B30]";
+      default: return base + "bg-[#111111] border-[#1A1A1A] text-[#8E8E93] hover:text-white hover:border-[#3A3A3C]";
+    }
+  };
+
   return (
     <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-[12px] overflow-hidden shadow-md flex flex-col hover:border-[#1A1A1A]/80 transition-all duration-300">
       
@@ -228,22 +300,36 @@ export function EmergencyRouteSection() {
             }`}>
               02
             </div>
-            <div className="flex-1 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
+            <div className="flex-1 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[10px] font-bold text-[#8E8E93] uppercase tracking-wider block font-mono-technical">
                   Specify Origin Terminal
                 </span>
-                <button 
-                  onClick={() => toggleSelectOnMap('start')}
-                  className={`text-[9px] font-bold px-2 py-0.5 rounded font-mono-technical transition-all duration-200 border ${
-                    selectionMode === 'start' 
-                      ? 'bg-[#FF3B30] border-transparent text-white' 
-                      : 'bg-[#111111] border-[#1A1A1A] text-[#8E8E93] hover:text-white'
-                  }`}
-                >
-                  {selectionMode === 'start' ? 'Tapping map...' : '🗺️ Map Click'}
-                </button>
+                
+                <div className="flex gap-1.5">
+                  <button 
+                    onClick={() => toggleSelectOnMap('start')}
+                    className={`text-[9px] font-bold px-2 py-0.5 rounded font-mono-technical transition-all duration-200 border ${
+                      selectionMode === 'start' 
+                        ? 'bg-[#FF3B30] border-transparent text-white' 
+                        : 'bg-[#111111] border-[#1A1A1A] text-[#8E8E93] hover:text-white'
+                    }`}
+                  >
+                    {selectionMode === 'start' ? 'Tapping map...' : '🗺️ Map Click'}
+                  </button>
+                </div>
               </div>
+
+              {/* High prominence GPS Trigger button */}
+              <button
+                type="button"
+                onClick={handleGetCurrentLocation}
+                disabled={geoStatus === 'detecting'}
+                className={getGeoButtonClass()}
+              >
+                {getGeoButtonLabel()}
+              </button>
+
               <input
                 type="text"
                 value={startInput}
